@@ -1,0 +1,315 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  username     String    @unique
+  passwordHash String
+  fullName     String?
+  avatarUrl    String?
+  bio          String?
+  isVerified   Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  isOnline     Boolean   @default(false)
+  lastSeenAt   DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  posts     Post[]
+  comments  Comment[]
+  likes     Like[]
+  followers Follow[]  @relation("UserFollowers")
+  following Follow[]  @relation("UserFollowing")
+
+  // AI Prompts
+  aiPrompts AiPrompt[]
+
+  // Notifications
+  sentNotifications     Notification[] @relation("NotificationSender")
+  receivedNotifications Notification[] @relation("NotificationReceiver")
+
+  // Messages
+  sentMessages     Message[] @relation("MessageSender")
+  receivedMessages Message[] @relation("MessageReceiver")
+
+  // Conversations
+  conversationsAsUser1 Conversation[] @relation("ConversationUser1")
+  conversationsAsUser2 Conversation[] @relation("ConversationUser2")
+
+  // Tag Follows
+  tagFollows TagFollow[] @relation("UserTagFollows")
+
+  // Community Memberships
+  communityMemberships CommunityMember[] @relation("CommunityMembers")
+  createdCommunities   Community[]       @relation("CommunityCreator")
+
+  // Saved Posts
+  savedPosts SavedPost[]
+
+  @@map("users")
+}
+
+model Post {
+  id            Int      @id @default(autoincrement())
+  content       String
+  mediaUrls     String[]
+  likesCount    Int      @default(0)
+  commentsCount Int      @default(0)
+  viewsCount    Int      @default(0)
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        Int
+  comments      Comment[]
+  likes         Like[]
+  notifications Notification[]
+  tags          Tag[]
+  community     Community?     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  communityId   Int?
+  SavedPost     SavedPost[]
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([communityId])
+  @@map("posts")
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  @@index([postId])
+  @@index([userId])
+  @@map("comments")
+}
+
+model Like {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  // Relations
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  @@unique([userId, postId])
+  @@index([postId])
+  @@map("likes")
+}
+
+model Follow {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  // Relations
+  follower    User @relation("UserFollowers", fields: [followerId], references: [id], onDelete: Cascade)
+  followerId  Int
+  following   User @relation("UserFollowing", fields: [followingId], references: [id], onDelete: Cascade)
+  followingId Int
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+  @@map("follows")
+}
+
+model AiPrompt {
+  id          Int      @id @default(autoincrement())
+  title       String
+  prompt      String
+  category    String
+  description String?
+  isPublic    Boolean  @default(false)
+  usageCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  @@index([userId])
+  @@index([category])
+  @@map("ai_prompts")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String // 'like', 'comment', 'follow', 'mention', 'message'
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  sender     User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: SetNull)
+  senderId   Int?
+  receiver   User  @relation("NotificationReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  receiverId Int
+  post       Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId     Int?
+
+  @@index([receiverId])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model Conversation {
+  id            Int      @id @default(autoincrement())
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  user1   User @relation("ConversationUser1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user1Id Int
+  user2   User @relation("ConversationUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+  user2Id Int
+
+  messages Message[]
+
+  @@unique([user1Id, user2Id])
+  @@index([user1Id])
+  @@index([user2Id])
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  content   String
+  mediaUrls String[]
+  isRead    Boolean  @default(false)
+  isEdited  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId Int
+  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  senderId       Int
+  receiver       User         @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  receiverId     Int
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+model Tag {
+  id              Int      @id @default(autoincrement())
+  hashtag         String   @unique
+  description     String?
+  category        String[]
+  postCount       Int      @default(0)
+  comments        Int      @default(0)
+  shares          Int      @default(0)
+  trend           String?
+  trendPercentage Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  posts     Post[]
+  followers TagFollow[]
+
+  @@index([hashtag])
+  @@index([postCount])
+  @@map("Tag")
+}
+
+model TagFollow {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  // Relations
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  tagId  Int
+  user   User @relation("UserTagFollows", fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  @@unique([tagId, userId])
+  @@index([tagId])
+  @@index([userId])
+  @@map("TagFollow")
+}
+
+model Community {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String
+  image       String
+  type        String   @default("public") // 'public' or 'private'
+  category    String
+  memberCount Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdBy   User?    @relation("CommunityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById Int?
+
+  // Relations
+  members CommunityMember[]
+  posts   Post[]
+
+  @@index([category])
+  @@index([type])
+  @@index([createdById])
+  @@map("communities")
+}
+
+model CommunityMember {
+  id        Int      @id @default(autoincrement())
+  role      String   @default("member") // 'member', 'moderator', 'admin'
+  createdAt DateTime @default(now())
+
+  // Relations
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  communityId Int
+  user        User      @relation("CommunityMembers", fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+
+  @@unique([communityId, userId])
+  @@index([communityId])
+  @@index([userId])
+  @@map("community_members")
+}
+
+model SavedPost {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  // Relations
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId Int
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([postId])
+  @@map("saved_posts")
+}
