@@ -46,28 +46,47 @@ async function main() {
 
   // Create sample posts
   const posts = await Promise.all([
-    prisma.post.create({
-      data: {
-        content: 'Just finished building an amazing new feature! 🚀 #coding #development',
-        tags: ['coding', 'development', 'javascript'],
-        userId: users[0].id,
+  prisma.post.create({
+    data: {
+      content: 'Just finished building an amazing new feature! 🚀 #coding #development',
+      userId: users[0].id,
+      tags: {
+        create: [
+          { name: 'coding' },
+          { name: 'development' },
+          { name: 'javascript' },
+        ],
       },
-    }),
-    prisma.post.create({
-      data: {
-        content: 'Beautiful sunset today! Nature never fails to inspire my designs. 🌅',
-        tags: ['design', 'inspiration', 'nature'],
-        userId: users[1].id,
+    },
+  }),
+  prisma.post.create({
+    data: {
+      content: 'Beautiful sunset today! Nature never fails to inspire my designs. 🌅',
+      userId: users[1].id,
+      tags: {
+        create: [
+          { name: 'design' },
+          { name: 'inspiration' },
+          { name: 'nature' },
+        ],
       },
-    }),
-    prisma.post.create({
-      data: {
-        content: 'Learning React Native and loving it! The possibilities are endless.',
-        tags: ['react', 'mobile', 'learning'],
-        userId: users[2].id,
+    },
+  }),
+  prisma.post.create({
+    data: {
+      content: 'Learning React Native and loving it! The possibilities are endless.',
+      userId: users[2].id,
+      tags: {
+        create: [
+          { name: 'react' },
+          { name: 'mobile' },
+          { name: 'learning' },
+        ],
       },
-    }),
-  ]);
+    },
+  }),
+]);
+
 
   console.log('Created posts:', posts.length);
 
